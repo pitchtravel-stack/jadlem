@@ -42,7 +42,7 @@ const Store = {
     return this.tx(['jobs', 'images'], 'readwrite', async s => {
       const old = await s('jobs').get(rec.id); if (old ? old.rev !== rec.rev : rec.rev > 0) throw new StoreError(old ? 'conflict' : 'gone');
       const have = new Set(await s('images').keys()); for (const k of ids) if (!have.has(k) && IMG.has(k)) await s('images').put(Object.assign({}, IMG.get(k), { id: k }));
-      const n = Object.assign({}, rec, { rev: rec.rev + 1, schema: SCHEMA, ver: VER }); await s('jobs').put(n); return n.rev;
+      const n = Object.assign({}, rec, { rev: rec.rev + 1, schema: SCHEMA, ver: VER, sv: Date.now() }); await s('jobs').put(n); return n.rev;
     });
   },
   /* เก็บฉบับย้อนหลัง: 12 ฉบับล่าสุด และวันละ 1 ฉบับ ย้อนไป 30 วันที่มีการแก้ */
@@ -74,7 +74,7 @@ function imgIds(d) { const s = new Set(); eachBlock(d, b => b.t === 'im' && b.id
 async function backupBlob(rec) {
   const z = new JSZip(), ids = imgIds(rec.data), miss = ids.filter(k => !IMG.has(k)); if (miss.length) await Store.loadImgs(miss);
   const list = []; for (const k of ids) { const im = IMG.get(k); if (!im) continue; const m = /^data:image\/(png|jpeg);base64,(.*)$/.exec(im.data); if (!m) continue; const f = `img/${k}.${m[1] === 'png' ? 'png' : 'jpg'}`; z.file(f, m[2], { base64: true, compression: 'STORE' }); list.push({ id: k, f, w: im.w, h: im.h }); }
-  z.file('meta.json', JSON.stringify({ app: APPID, schema: SCHEMA, ver: VER, at: Date.now(), id: rec.id, name: rec.name, up: rec.up, cr: rec.cr, imgs: list }));
+  z.file('meta.json', JSON.stringify({ app: APPID, schema: SCHEMA, ver: VER, at: Date.now(), id: rec.id, name: rec.name, label: rec.label || '', up: rec.up, cr: rec.cr, imgs: list }));
   z.file('job.json', JSON.stringify(rec.data));
   return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/zip' });
 }
@@ -84,7 +84,7 @@ async function readBackup(file) {
   let m, d; try { m = JSON.parse(await text('meta.json')); d = JSON.parse(await text('job.json')); } catch (e) { throw e instanceof StoreError ? e : new StoreError('broken', e); }
   if (!m || m.app !== APPID || typeof m.id !== 'string' || !/^[a-z0-9-]{8,60}$/.test(m.id)) throw new StoreError('notbackup'); if (!(m.schema >= 1)) throw new StoreError('broken'); if (m.schema > SCHEMA) throw new StoreError('newer');
   d = norm(migrate(d, m.schema)); const imgs = []; for (const x of (Array.isArray(m.imgs) ? m.imgs : []).slice(0, 2000)) { if (!x || !/^[a-z0-9-]{8,60}$/.test(x.id) || typeof x.f !== 'string') continue; const f = z.file(x.f); if (!f) continue; const u = await f.async('uint8array'), png = u[0] === 0x89 && u[1] === 0x50, jpg = u[0] === 0xff && u[1] === 0xd8; if (!png && !jpg) continue; const b64 = await f.async('base64'); imgs.push({ id: x.id, w: +x.w || 4, h: +x.h || 3, data: `data:image/${png ? 'png' : 'jpeg'};base64,` + b64 }); }
-  const lost = imgIds(d).filter(k => !imgs.some(i => i.id === k)).length; return { meta: { id: m.id, name: String(m.name || '').slice(0, 200), up: +m.up || +m.at || 0, cr: +m.cr || Date.now(), at: +m.at || 0, ver: String(m.ver || '') }, data: d, imgs, lost };
+  const lost = imgIds(d).filter(k => !imgs.some(i => i.id === k)).length; return { meta: { id: m.id, name: String(m.name || '').slice(0, 200), label: typeof m.label === 'string' ? m.label.slice(0, 200) : '', up: +m.up || +m.at || 0, cr: +m.cr || Date.now(), at: +m.at || 0, ver: String(m.ver || '') }, data: d, imgs, lost };
 }
 function migrate(d, from) { for (let v = from; v < SCHEMA; v++) if (MIG[v]) d = MIG[v](d); return d; }
 /* ตรวจโครงข้อมูลจากไฟล์ ตัดสิ่งที่ไม่รู้จัก เติมโครงว่างที่ขาด แต่ไม่แตะข้อความ */
