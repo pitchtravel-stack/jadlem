@@ -54,3 +54,4 @@ dialog{border:0;border-radius:14px;padding:22px;width:min(560px,94vw);max-height
 textarea{field-sizing:content;max-height:70vh}.tx textarea,.fld textarea{min-height:120px}ul.list button{white-space:nowrap;flex:none}
 fieldset{border:1px solid var(--line);border-radius:10px;padding:6px 16px 12px;margin:10px 0 18px}legend{font-weight:600;padding:0 6px}input[type=radio]{width:22px;height:22px;min-height:22px;flex:none}ul.keep{margin:0;padding-left:22px;overflow-wrap:anywhere}
 .nw{white-space:nowrap}
+#app[hidden],form[hidden]{display:none}.login{max-width:560px;margin:0 auto;padding-top:24px}.login fieldset{margin:16px 0}.login .pin{max-width:220px;font-size:22px;letter-spacing:4px}#lold{margin-top:22px}.lfoot{margin-top:28px}nav a i[hidden]{display:none}.login .row{margin-top:14px}
